@@ -7,3 +7,4 @@
 !/org.lemonsupreme.emberwords/
 !/org.lemonsupreme.emberlights/
 *.bak*
+__pycache__/
