@@ -3,9 +3,8 @@
 
 Usage: caramelldansen.py <light-id> [<light-id> ...]
 
-Talks to the bridge directly (one kept-alive HTTPS connection) because the
-openhue CLI needs about 0.3 s per call. Bridge address and key come from
-~/.openhue/config.yaml.
+Talks to the bridge over one kept-alive HTTPS connection (huebridge.py, which
+also holds the bridge address and key).
 
 If a file ~/.local/share/ember-lights/caramelldansen.<ext> exists it is played
 with mpv and the lights follow the song position; the mode then ends with the
@@ -14,16 +13,15 @@ state of every light is restored at the end or on SIGTERM/SIGINT.
 """
 import fcntl
 import glob
-import http.client
 import json
 import os
-import re
 import signal
 import socket
-import ssl
 import subprocess
 import sys
 import time
+
+from huebridge import Bridge
 
 BPM = 164.74              # measured tempo of the song
 PHASE = 0.057             # song position of a beat, in seconds
@@ -40,47 +38,6 @@ PALETTE = [               # CIE xy, saturated
     (0.153, 0.060),       # blue
     (0.580, 0.390),       # orange
 ]
-
-
-def config():
-    text = open(os.path.expanduser("~/.openhue/config.yaml")).read()
-    bridge = re.search(r"^bridge:\s*(\S+)", text, re.M).group(1)
-    key = re.search(r"^key:\s*(\S+)", text, re.M).group(1)
-    return bridge.strip("\"'"), key.strip("\"'")
-
-
-class Bridge:
-    def __init__(self):
-        self.host, self.key = config()
-        # The bridge uses a self-signed certificate; it is only reached on the LAN.
-        self.ctx = ssl._create_unverified_context()
-        self.conn = None
-
-    def request(self, method, path, body=None):
-        for attempt in (1, 2):
-            try:
-                if self.conn is None:
-                    self.conn = http.client.HTTPSConnection(self.host, timeout=4, context=self.ctx)
-                self.conn.request(method, "/clip/v2/resource/" + path,
-                                  body=json.dumps(body) if body is not None else None,
-                                  headers={"hue-application-key": self.key,
-                                           "Content-Type": "application/json"})
-                resp = self.conn.getresponse()
-                data = resp.read()
-                return resp.status, data
-            except (OSError, http.client.HTTPException):
-                self.conn = None
-                if attempt == 2:
-                    return 0, b""
-
-    def light(self, lid):
-        status, data = self.request("GET", "light/" + lid)
-        if status != 200:
-            return None
-        return json.loads(data)["data"][0]
-
-    def put(self, lid, body):
-        return self.request("PUT", "light/" + lid, body)[0]
 
 
 class Player:

@@ -24,18 +24,24 @@ file, reload with `plasmashell --replace`.
 
 ## Ember Lights
 
-Talks to the Hue Bridge through the [openhue CLI](https://www.openhue.io/cli/openhue-cli),
-which it expects at `~/.local/bin/openhue`, already paired (`openhue setup`).
+Talks to the Hue Bridge directly over its local API, using only Python 3
+(`contents/code/huebridge.py`). Pair once: press the button on the bridge,
+then run
+
+```sh
+python3 ~/.local/share/plasma/plasmoids/org.lemonsupreme.emberlights/contents/code/huebridge.py pair <bridge-ip>
+```
+
+This writes the bridge address and key to `~/.config/ember-lights/bridge.json`.
 
 - Master switch for the room, one switch and brightness slider per light
   (drag or mouse wheel), the room's scenes as buttons
-- Caramelldansen mode: flashes the colour lights through party colours at
-  165 BPM (`contents/code/caramelldansen.py`, talks to the bridge directly);
-  the previous light state comes back on stop or after five minutes. If you
-  put the song at `~/.local/share/ember-lights/caramelldansen.<ext>`, it is
-  played with mpv and the lights follow the song position (the audio file is
-  not part of this repository; tempo and beat offset are constants at the
-  top of the script)
+- Caramelldansen mode: flashes the colour lights through party colours on the
+  beat (`contents/code/caramelldansen.py`); the previous light state comes
+  back on stop or after five minutes. If you put the song at
+  `~/.local/share/ember-lights/caramelldansen.<ext>`, it is played with mpv
+  and the lights follow the song position (the audio file is not part of this
+  repository; tempo and beat offset are constants at the top of the script)
 - Room name, heading and refresh interval are set in the widget's
   configuration dialog; an empty room name shows all lights
 

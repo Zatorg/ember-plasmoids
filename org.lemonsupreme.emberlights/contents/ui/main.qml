@@ -10,16 +10,15 @@ PlasmoidItem {
     // Same palette as Ember Clock
     readonly property color ember: "#D15C40"
     readonly property color ash:   "#AB4C32"
-    readonly property string bin: '"$HOME"/.local/bin/openhue'
-
-    property string roomId: ""
+    property string groupId: ""       // the room's grouped_light, for the master switch
     property string problem: ""
     property bool anyOn: false
     property double holdUntil: 0      // polls arriving before this are stale
     property int seq: 0
     property bool dancing: false      // Caramelldansen mode is running
-    readonly property string putScript: Qt.resolvedUrl("../code/hue-put.sh").toString().replace("file://", "")
-    readonly property string danceScript: Qt.resolvedUrl("../code/caramelldansen.py").toString().replace("file://", "")
+    readonly property string codeDir: Qt.resolvedUrl("../code/").toString().replace("file://", "")
+    // -B: no __pycache__ inside the widget folder
+    readonly property string hue: "python3 -B " + q(codeDir + "huebridge.py")
 
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -34,92 +33,46 @@ PlasmoidItem {
 
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
 
-    function inRoom(obj) {
-        var want = (Plasmoid.configuration.roomName || "").trim().toLowerCase()
-        if (want === "") return true
-        var p = obj.Parent
-        while (p) {
-            if (p.Type === "room") return (p.Name || "").toLowerCase() === want
-            p = p.Parent
-        }
-        return false
-    }
-
-    function roomOf(obj) {
-        var p = obj.Parent
-        while (p) { if (p.Type === "room") return p.Id; p = p.Parent }
-        return ""
-    }
-
     function recount() {
         var on = false
         for (var i = 0; i < lightModel.count; i++) if (lightModel.get(i).isOn) on = true
         anyOn = on
     }
 
-    function applyLights(stdout) {
-        var arr
-        try { arr = JSON.parse(stdout) } catch (e) { problem = "Bridge nicht erreichbar"; return }
-        if (!Array.isArray(arr)) { problem = "Bridge nicht erreichbar"; return }
-        problem = ""
-        var rows = []
-        for (var i = 0; i < arr.length; i++) {
-            var l = arr[i]
-            if (!inRoom(l)) continue
-            var h = l.HueData || {}
-            var rid = roomOf(l)
-            if (rid !== "") roomId = rid
-            rows.push({
-                lid: l.Id,
-                name: l.Name || "Lampe",
-                isOn: !!(h.on && h.on.on),
-                bri: h.dimming ? Number(h.dimming.brightness) : 100,
-                dimmable: !!h.dimming
-            })
-        }
-        rows.sort(function (a, b) { return a.name.localeCompare(b.name) })
-        // Update in place so a slider being dragged keeps its delegate.
+    // Update a model in place so a slider being dragged keeps its delegate.
+    function sync(model, rows, key) {
         for (var j = 0; j < rows.length; j++) {
-            if (j < lightModel.count && lightModel.get(j).lid === rows[j].lid) lightModel.set(j, rows[j])
-            else if (j < lightModel.count) { lightModel.remove(j); lightModel.insert(j, rows[j]) }
-            else lightModel.append(rows[j])
+            if (j < model.count && model.get(j)[key] === rows[j][key]) model.set(j, rows[j])
+            else if (j < model.count) { model.remove(j); model.insert(j, rows[j]) }
+            else model.append(rows[j])
         }
-        while (lightModel.count > rows.length) lightModel.remove(lightModel.count - 1)
-        if (rows.length === 0) problem = "Keine Lampen im Raum „" + Plasmoid.configuration.roomName + "“"
+        while (model.count > rows.length) model.remove(model.count - 1)
+    }
+
+    // huebridge.py prints {group, lights: [...], scenes: [...]} or {error}.
+    function applyState(stdout) {
+        var st
+        try { st = JSON.parse(stdout) } catch (e) { problem = "Bridge nicht erreichbar"; return }
+        if (st.error === "room") {
+            problem = "Raum „" + Plasmoid.configuration.roomName + "“ nicht gefunden. Vorhanden: " + (st.rooms || []).join(", ")
+            return
+        }
+        if (st.error || !st.lights) { problem = "Bridge nicht erreichbar"; return }
+        problem = st.lights.length === 0 ? "Keine Lampen gefunden" : ""
+        groupId = st.group || ""
+        sync(lightModel, st.lights, "lid")
+        sync(sceneModel, st.scenes || [], "sid")
         recount()
     }
 
-    function applyScenes(stdout) {
-        var arr
-        try { arr = JSON.parse(stdout) } catch (e) { return }
-        if (!Array.isArray(arr)) return
-        var rows = []
-        for (var i = 0; i < arr.length; i++) {
-            var s = arr[i]
-            if (!inRoom(s)) continue
-            var st = s.HueData && s.HueData.status ? s.HueData.status.active : "inactive"
-            rows.push({ sid: s.Id, name: s.Name || "Szene", active: st !== undefined && st !== "inactive" })
-        }
-        rows.sort(function (a, b) { return a.name.localeCompare(b.name) })
-        sceneModel.clear()
-        for (var j = 0; j < rows.length; j++) sceneModel.append(rows[j])
+    function poll() {
+        reader.connectSource(hue + " state " + q(Plasmoid.configuration.roomName || "") + " 2>/dev/null")
     }
 
-    function pollLights() { lightReader.connectSource(bin + " get light --json 2>&1") }
-    function pollScenes() { if (Plasmoid.configuration.showScenes) sceneReader.connectSource(bin + " get scene --json 2>&1") }
-
-    // Run a change, keep the optimistic UI for a moment, then re-read the truth.
-    function send(args) {
+    // Send a change, keep the optimistic UI for a moment, then re-read the truth.
+    function put(type, id, body) {
         holdUntil = Date.now() + 2500
-        runner.connectSource(bin + " " + args + " 2>&1 #" + (++seq))
-        settle.restart()
-    }
-
-    // Single-light changes go straight to the bridge: about 0.1 s instead of
-    // the 0.3 s the openhue CLI needs, which matters while dragging a slider.
-    function put(lid, body) {
-        holdUntil = Date.now() + 2500
-        runner.connectSource("sh " + q(putScript) + " " + q(lid) + " " + q(JSON.stringify(body)) + " #" + (++seq))
+        runner.connectSource(hue + " put " + type + " " + q(id) + " " + q(JSON.stringify(body)) + " 2>&1 #" + (++seq))
         settle.restart()
     }
 
@@ -127,7 +80,7 @@ PlasmoidItem {
         var l = lightModel.get(index)
         lightModel.setProperty(index, "isOn", on)
         recount()
-        put(l.lid, { on: { on: on } })
+        put("light", l.lid, { on: { on: on } })
     }
 
     function setBrightness(index, value) {
@@ -136,19 +89,21 @@ PlasmoidItem {
         lightModel.setProperty(index, "bri", v)
         lightModel.setProperty(index, "isOn", true)
         recount()
-        put(l.lid, { on: { on: true }, dimming: { brightness: v }, dynamics: { duration: 100 } })
+        put("light", l.lid, { on: { on: true }, dimming: { brightness: v }, dynamics: { duration: 100 } })
     }
 
     function setAll(on) {
         for (var i = 0; i < lightModel.count; i++) lightModel.setProperty(i, "isOn", on)
         recount()
-        if (roomId !== "") send("set room " + q(roomId) + (on ? " --on" : " --off"))
-        else for (var j = 0; j < lightModel.count; j++) send("set light " + q(lightModel.get(j).lid) + (on ? " --on" : " --off"))
+        if (groupId !== "") put("grouped_light", groupId, { on: { on: on } })
+        else for (var j = 0; j < lightModel.count; j++) put("light", lightModel.get(j).lid, { on: { on: on } })
     }
 
     function setScene(index) {
         for (var i = 0; i < sceneModel.count; i++) sceneModel.setProperty(i, "active", i === index)
-        send("set scene " + q(sceneModel.get(index).sid))
+        for (var j = 0; j < lightModel.count; j++) lightModel.setProperty(j, "isOn", true)
+        recount()
+        put("scene", sceneModel.get(index).sid, { recall: { action: "active" } })
     }
 
     // Caramelldansen: a helper script flashes the lights on the beat and puts
@@ -162,7 +117,7 @@ PlasmoidItem {
         for (var i = 0; i < lightModel.count; i++) ids.push(q(lightModel.get(i).lid))
         if (ids.length === 0) return
         dancing = true
-        dancer.connectSource("exec python3 " + q(danceScript) + " " + ids.join(" ") + " 2>&1 #" + (++seq))
+        dancer.connectSource("exec python3 -B " + q(codeDir + "caramelldansen.py") + " " + ids.join(" ") + " 2>&1 #" + (++seq))
     }
 
     P5Support.DataSource {
@@ -179,24 +134,13 @@ PlasmoidItem {
     }
 
     P5Support.DataSource {
-        id: lightReader
+        id: reader
         engine: "executable"
         connectedSources: []
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
             if (root.dancing || Date.now() < root.holdUntil) return
-            root.applyLights(data["stdout"] || "")
-        }
-    }
-
-    P5Support.DataSource {
-        id: sceneReader
-        engine: "executable"
-        connectedSources: []
-        onNewData: (sourceName, data) => {
-            disconnectSource(sourceName)
-            if (Date.now() < root.holdUntil) return
-            root.applyScenes(data["stdout"] || "")
+            root.applyState(data["stdout"] || "")
         }
     }
 
@@ -213,22 +157,17 @@ PlasmoidItem {
     Timer {
         interval: Math.max(2, Plasmoid.configuration.pollSeconds) * 1000
         running: true; repeat: true; triggeredOnStart: true
-        onTriggered: root.pollLights()
-    }
-    Timer {
-        interval: 60000
-        running: Plasmoid.configuration.showScenes; repeat: true; triggeredOnStart: true
-        onTriggered: root.pollScenes()
+        onTriggered: root.poll()
     }
     Timer {
         id: settle
         interval: 2700
-        onTriggered: { root.pollLights(); root.pollScenes() }
+        onTriggered: root.poll()
     }
 
     Connections {
         target: Plasmoid.configuration
-        function onRoomNameChanged() { root.roomId = ""; root.pollLights(); root.pollScenes() }
+        function onRoomNameChanged() { root.groupId = ""; root.poll() }
     }
 
     // ---- small building blocks -------------------------------------------
