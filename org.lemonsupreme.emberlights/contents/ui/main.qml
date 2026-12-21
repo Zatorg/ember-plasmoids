@@ -31,6 +31,10 @@ PlasmoidItem {
     ListModel { id: lightModel }
     ListModel { id: sceneModel }
 
+    // English by default; German when the widget's language setting says so.
+    readonly property bool german: Plasmoid.configuration.language === "de"
+    function tr(en, de) { return german ? de : en }
+
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
 
     function recount() {
@@ -52,13 +56,14 @@ PlasmoidItem {
     // huebridge.py prints {group, lights: [...], scenes: [...]} or {error}.
     function applyState(stdout) {
         var st
-        try { st = JSON.parse(stdout) } catch (e) { problem = "Bridge nicht erreichbar"; return }
+        try { st = JSON.parse(stdout) } catch (e) { problem = tr("Bridge not reachable", "Bridge nicht erreichbar"); return }
         if (st.error === "room") {
-            problem = "Raum „" + Plasmoid.configuration.roomName + "“ nicht gefunden. Vorhanden: " + (st.rooms || []).join(", ")
+            problem = tr("Room \"" + Plasmoid.configuration.roomName + "\" not found. Available: ",
+                         "Raum „" + Plasmoid.configuration.roomName + "“ nicht gefunden. Vorhanden: ") + (st.rooms || []).join(", ")
             return
         }
-        if (st.error || !st.lights) { problem = "Bridge nicht erreichbar"; return }
-        problem = st.lights.length === 0 ? "Keine Lampen gefunden" : ""
+        if (st.error || !st.lights) { problem = tr("Bridge not reachable", "Bridge nicht erreichbar"); return }
+        problem = st.lights.length === 0 ? tr("No lights found", "Keine Lampen gefunden") : ""
         groupId = st.group || ""
         sync(lightModel, st.lights, "lid")
         sync(sceneModel, st.scenes || [], "sid")
@@ -127,7 +132,7 @@ PlasmoidItem {
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
             root.dancing = false
-            if (data["exit code"] !== 0) root.problem = "Caramelldansen: " + ((data["stdout"] || "").trim() || "Fehler")
+            if (data["exit code"] !== 0) root.problem = "Caramelldansen: " + ((data["stdout"] || "").trim() || root.tr("error", "Fehler"))
             root.holdUntil = Date.now() + 1200
             settle.restart()
         }
@@ -150,7 +155,7 @@ PlasmoidItem {
         connectedSources: []
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
-            if (data["exit code"] !== 0) root.problem = "Befehl fehlgeschlagen"
+            if (data["exit code"] !== 0) root.problem = root.tr("Command failed", "Befehl fehlgeschlagen")
         }
     }
 
@@ -276,7 +281,7 @@ PlasmoidItem {
             width: parent.width; height: 30
             Label {
                 anchors { left: parent.left; right: master.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                text: (Plasmoid.configuration.title || "Licht").toUpperCase()
+                text: (Plasmoid.configuration.title || root.tr("Lights", "Licht")).toUpperCase()
                 font.pixelSize: 22
                 font.letterSpacing: 4
                 font.weight: Font.DemiBold
@@ -386,7 +391,7 @@ PlasmoidItem {
             }
             Text {
                 anchors.centerIn: parent
-                text: root.dancing ? "♪  Caramelldansen  ♪   Stopp" : "♪  Caramelldansen  ♪"
+                text: root.dancing ? "♪  Caramelldansen  ♪   " + root.tr("Stop", "Stopp") : "♪  Caramelldansen  ♪"
                 font.family: "Cinzel"
                 font.pixelSize: 14
                 font.letterSpacing: 1

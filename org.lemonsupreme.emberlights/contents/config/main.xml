@@ -9,8 +9,12 @@
       <default>Bedroom</default>
     </entry>
     <entry name="title" type="String">
-      <label>Heading shown in the widget</label>
-      <default>Licht</default>
+      <label>Heading shown in the widget (empty = "Lights" / "Licht")</label>
+      <default></default>
+    </entry>
+    <entry name="language" type="String">
+      <label>Language of the widget's texts: en or de</label>
+      <default>en</default>
     </entry>
     <entry name="pollSeconds" type="Int">
       <label>Seconds between state refreshes</label>

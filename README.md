@@ -42,8 +42,9 @@ This writes the bridge address and key to `~/.config/ember-lights/bridge.json`.
   `~/.local/share/ember-lights/caramelldansen.<ext>`, it is played with mpv
   and the lights follow the song position (the audio file is not part of this
   repository; tempo and beat offset are constants at the top of the script)
-- Room name, heading and refresh interval are set in the widget's
-  configuration dialog; an empty room name shows all lights
+- Room name, heading, refresh interval and language (English by default,
+  German optional) are set in the widget's configuration dialog; an empty
+  room name shows all lights
 
 ## Ember Words
 
