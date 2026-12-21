@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.lemonsupreme.emberlights",
+    "Name": "Ember Lights",
+    "Description": "Philips Hue room control via openhue, styled like Ember Clock",
+    "Icon": "redshift-status-on",
+    "Category": "Utilities",
+    "Authors": [{ "Name": "Maximilian K." }],
+    "License": "MIT",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

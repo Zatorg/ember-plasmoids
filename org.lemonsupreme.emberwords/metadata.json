@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.lemonsupreme.emberwords",
+    "Name": "Ember Words",
+    "Description": "Slowly rotates through lines of a text file, styled like Ember Clock",
+    "Icon": "quickopen",
+    "Category": "Utilities",
+    "Authors": [{ "Name": "Maximilian K." }],
+    "License": "MIT",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

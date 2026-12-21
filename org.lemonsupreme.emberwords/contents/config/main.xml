@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="filePath" type="String">
+      <label>Text file with one message per line (~ allowed)</label>
+      <default>~/Documents/ember-words.txt</default>
+    </entry>
+    <entry name="interval" type="Int">
+      <label>Seconds each message stays visible</label>
+      <default>10</default>
+    </entry>
+    <entry name="fadeMs" type="Int">
+      <label>Fade duration in milliseconds</label>
+      <default>1200</default>
+    </entry>
+    <entry name="shuffle" type="Bool">
+      <label>Pick messages in random order</label>
+      <default>false</default>
+    </entry>
+    <entry name="fontSize" type="Int">
+      <label>Font size in points</label>
+      <default>24</default>
+    </entry>
+  </group>
+</kcfg>

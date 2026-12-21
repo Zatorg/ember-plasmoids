@@ -1,0 +1,9 @@
+# Only the Ember widgets are tracked; other plasmoids installed here are ignored.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/org.lemonsupreme.emberclock/
+!/org.lemonsupreme.emberwords/
+!/org.lemonsupreme.emberlights/
+*.bak*

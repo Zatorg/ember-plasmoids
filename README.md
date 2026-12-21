@@ -1,0 +1,43 @@
+# Ember Plasmoids
+
+Three small desktop widgets for KDE Plasma 6 sharing one look: the
+[Cinzel](https://fonts.google.com/specimen/Cinzel) typeface in ember red
+(`#D15C40`) on a dark wallpaper.
+
+| Widget | Id | What it does |
+|---|---|---|
+| Ember Clock | `org.lemonsupreme.emberclock` | Time and German date |
+| Ember Words | `org.lemonsupreme.emberwords` | Fades through the lines of a text file |
+| Ember Lights | `org.lemonsupreme.emberlights` | Controls the Philips Hue lights of one room |
+
+## Install
+
+Install the Cinzel font, then clone this repository as your user's plasmoid
+folder (or copy the `org.lemonsupreme.*` folders into it):
+
+```sh
+git clone https://github.com/Zatorg/ember-plasmoids.git ~/.local/share/plasma/plasmoids
+```
+
+Add the widgets from the desktop's "Add Widgets" dialog. After editing a QML
+file, reload with `plasmashell --replace`.
+
+## Ember Lights
+
+Talks to the Hue Bridge through the [openhue CLI](https://www.openhue.io/cli/openhue-cli),
+which it expects at `~/.local/bin/openhue`, already paired (`openhue setup`).
+
+- Master switch for the room, one switch and brightness slider per light
+  (drag or mouse wheel), the room's scenes as buttons
+- Room name, heading and refresh interval are set in the widget's
+  configuration dialog; an empty room name shows all lights
+
+## Ember Words
+
+Reads `~/Documents/ember-words.txt` by default: one message per line, `#`
+starts a comment, `\n` inside a line is a line break. Interval, fade, order
+and font size are configurable.
+
+## License
+
+MIT

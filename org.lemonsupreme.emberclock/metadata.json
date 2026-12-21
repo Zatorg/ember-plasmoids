@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.lemonsupreme.emberclock",
+    "Name": "Ember Clock",
+    "Description": "Minimal desktop clock in Cinzel, tinted to match the red-moon dragon wallpaper",
+    "Icon": "clock",
+    "Category": "Date and Time",
+    "Authors": [{ "Name": "Maximilian K." }],
+    "License": "MIT",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
