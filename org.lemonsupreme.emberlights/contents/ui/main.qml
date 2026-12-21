@@ -17,6 +17,8 @@ PlasmoidItem {
     property bool anyOn: false
     property double holdUntil: 0      // polls arriving before this are stale
     property int seq: 0
+    property bool dancing: false      // Caramelldansen mode is running
+    readonly property string danceScript: Qt.resolvedUrl("../code/caramelldansen.py").toString().replace("file://", "")
 
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -140,13 +142,40 @@ PlasmoidItem {
         send("set scene " + q(sceneModel.get(index).sid))
     }
 
+    // Caramelldansen: a helper script flashes the lights on the beat and puts
+    // the previous state back when it is stopped (or after five minutes).
+    function toggleDance() {
+        if (dancing) {
+            runner.connectSource("pkill -TERM -f '[c]aramelldansen.py' #" + (++seq))
+            return
+        }
+        var ids = []
+        for (var i = 0; i < lightModel.count; i++) ids.push(q(lightModel.get(i).lid))
+        if (ids.length === 0) return
+        dancing = true
+        dancer.connectSource("exec python3 " + q(danceScript) + " " + ids.join(" ") + " 2>&1 #" + (++seq))
+    }
+
+    P5Support.DataSource {
+        id: dancer
+        engine: "executable"
+        connectedSources: []
+        onNewData: (sourceName, data) => {
+            disconnectSource(sourceName)
+            root.dancing = false
+            if (data["exit code"] !== 0) root.problem = "Caramelldansen: " + ((data["stdout"] || "").trim() || "Fehler")
+            root.holdUntil = Date.now() + 1200
+            settle.restart()
+        }
+    }
+
     P5Support.DataSource {
         id: lightReader
         engine: "executable"
         connectedSources: []
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
-            if (Date.now() < root.holdUntil) return
+            if (root.dancing || Date.now() < root.holdUntil) return
             root.applyLights(data["stdout"] || "")
         }
     }
@@ -389,6 +418,39 @@ PlasmoidItem {
                         onClicked: root.setScene(chip.index)
                     }
                 }
+            }
+        }
+
+        Rectangle {
+            id: danceChip
+            property int step: 0
+            readonly property var party: ["#ff3b3b", "#b24bff", "#31d7e8", "#ffe14a", "#ff5fb7", "#4be36a", "#4a6bff", "#ff9a3b"]
+            width: parent.width; height: 30; radius: 15
+            visible: lightModel.count > 0
+            color: root.dancing ? party[step % party.length]
+                                : (danceArea.containsMouse ? Qt.rgba(root.ember.r, root.ember.g, root.ember.b, 0.2) : "transparent")
+            border.color: root.dancing ? "#ffffff" : root.ash
+            border.width: 1
+            Timer {
+                interval: 364                 // 165 BPM, like the script
+                running: root.dancing; repeat: true
+                onTriggered: danceChip.step++
+            }
+            Text {
+                anchors.centerIn: parent
+                text: root.dancing ? "♪  Caramelldansen  ♪   Stopp" : "♪  Caramelldansen  ♪"
+                font.family: "Cinzel"
+                font.pixelSize: 14
+                font.letterSpacing: 1
+                font.weight: root.dancing ? Font.Bold : Font.Normal
+                color: root.dancing ? "#1a0d0a" : root.ember
+            }
+            MouseArea {
+                id: danceArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.toggleDance()
             }
         }
 

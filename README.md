@@ -29,6 +29,9 @@ which it expects at `~/.local/bin/openhue`, already paired (`openhue setup`).
 
 - Master switch for the room, one switch and brightness slider per light
   (drag or mouse wheel), the room's scenes as buttons
+- Caramelldansen mode: flashes the colour lights through party colours at
+  165 BPM (`contents/code/caramelldansen.py`, talks to the bridge directly);
+  the previous light state comes back on stop or after five minutes
 - Room name, heading and refresh interval are set in the widget's
   configuration dialog; an empty room name shows all lights
 
