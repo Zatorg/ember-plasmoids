@@ -5,21 +5,31 @@ Usage: caramelldansen.py <light-id> [<light-id> ...]
 
 Talks to the bridge directly (one kept-alive HTTPS connection) because the
 openhue CLI needs about 0.3 s per call. Bridge address and key come from
-~/.openhue/config.yaml. The previous state of every light is restored on
-SIGTERM/SIGINT or after MAX_SECONDS.
+~/.openhue/config.yaml.
+
+If a file ~/.local/share/ember-lights/caramelldansen.<ext> exists it is played
+with mpv and the lights follow the song position; the mode then ends with the
+song. Without the file the lights run silently for MAX_SECONDS. The previous
+state of every light is restored at the end or on SIGTERM/SIGINT.
 """
 import fcntl
+import glob
 import http.client
 import json
 import os
 import re
 import signal
+import socket
 import ssl
+import subprocess
 import sys
 import time
 
-BPM = 165                 # tempo of the song
-MAX_SECONDS = 300         # safety stop
+BPM = 164.74              # measured tempo of the song
+PHASE = 0.057             # song position of a beat, in seconds
+LEAD = 0.09               # send this much early: request plus lamp reaction time
+MAX_SECONDS = 300         # safety stop when no music is playing
+MUSIC_GLOB = "~/.local/share/ember-lights/caramelldansen.*"
 PALETTE = [               # CIE xy, saturated
     (0.675, 0.322),       # red
     (0.250, 0.100),       # purple
@@ -71,6 +81,60 @@ class Bridge:
 
     def put(self, lid, body):
         return self.request("PUT", "light/" + lid, body)[0]
+
+
+class Player:
+    """mpv playing the song, queried for its position over the IPC socket."""
+
+    def __init__(self, path):
+        self.sock_path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "caramelldansen-mpv.sock")
+        try:
+            os.unlink(self.sock_path)
+        except OSError:
+            pass
+        self.proc = subprocess.Popen(
+            ["mpv", "--no-video", "--really-quiet", "--no-terminal", "--no-config",
+             "--input-ipc-server=" + self.sock_path, path],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.sock = None
+        self.buf = b""
+
+    def running(self):
+        return self.proc.poll() is None
+
+    def position(self):
+        """Song position in seconds, or None while mpv is starting or gone."""
+        try:
+            if self.sock is None:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.settimeout(0.2)
+                s.connect(self.sock_path)
+                self.sock = s
+            self.sock.sendall(b'{"command":["get_property","playback-time"],"request_id":7}\n')
+            deadline = time.monotonic() + 0.2
+            while time.monotonic() < deadline:
+                while b"\n" in self.buf:
+                    line, self.buf = self.buf.split(b"\n", 1)
+                    msg = json.loads(line)
+                    if msg.get("request_id") == 7:
+                        return msg.get("data") if msg.get("error") == "success" else None
+                self.buf += self.sock.recv(4096)
+        except (OSError, ValueError):
+            self.sock = None
+            self.buf = b""
+        return None
+
+    def stop(self):
+        if self.running():
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        try:
+            os.unlink(self.sock_path)
+        except OSError:
+            pass
 
 
 def snapshot(light):
@@ -127,26 +191,64 @@ def main():
     signal.signal(signal.SIGINT, on_signal)
 
     beat = 60.0 / BPM
-    start = time.monotonic()
-    n = 0
+    files = sorted(glob.glob(os.path.expanduser(MUSIC_GLOB)))
+    player = None
+    if files:
+        try:
+            player = Player(files[0])
+        except OSError:
+            player = None
+
+    def show(n, first):
+        for i, lid in enumerate(saved):
+            x, y = PALETTE[(n + i * 3) % len(PALETTE)]
+            body = {"color": {"xy": {"x": x, "y": y}}, "dynamics": {"duration": 0}}
+            if first:
+                body["on"] = {"on": True}
+                body["dimming"] = {"brightness": 100}
+            bridge.put(lid, body)
+            if stop["now"]:
+                return
+
     try:
-        while not stop["now"] and time.monotonic() - start < MAX_SECONDS:
-            for i, lid in enumerate(saved):
-                x, y = PALETTE[(n + i * 3) % len(PALETTE)]
-                body = {"color": {"xy": {"x": x, "y": y}}, "dynamics": {"duration": 0}}
-                if n == 0:
-                    body["on"] = {"on": True}
-                    body["dimming"] = {"brightness": 100}
-                bridge.put(lid, body)
-                if stop["now"]:
+        # `origin` is the monotonic time at which the song position was zero.
+        origin = None
+        if player is None:
+            origin = time.monotonic() - PHASE
+        started = time.monotonic()
+        synced = 0.0
+        last = None
+        first = True
+        while not stop["now"]:
+            now = time.monotonic()
+            if player is not None:
+                if not player.running():
                     break
-            n = max(n + 1, int((time.monotonic() - start) / beat))   # skip beats if behind
-            # Stay on the beat grid even when a request was slow.
-            wait = start + n * beat - time.monotonic()
-            while wait > 0 and not stop["now"]:
-                time.sleep(min(wait, 0.05))
-                wait = start + n * beat - time.monotonic()
+                if origin is None or now - synced > 3.0:
+                    pos = player.position()
+                    now = time.monotonic()
+                    if pos is not None:
+                        origin = now - pos
+                        synced = now
+                    elif origin is None:
+                        if now - started > 8:      # mpv never came up: go on without it
+                            player.stop()
+                            player = None
+                            origin = now - PHASE
+                        time.sleep(0.03)
+                        continue
+            elif now - started > MAX_SECONDS:
+                break
+            n = int((now + LEAD - origin - PHASE) // beat)
+            if n != last:
+                show(n, first)
+                first = False
+                last = n
+            next_beat = origin + PHASE + (n + 1) * beat - LEAD
+            time.sleep(max(0.005, min(0.05, next_beat - time.monotonic())))
     finally:
+        if player is not None:
+            player.stop()
         time.sleep(0.15)
         for lid, snap in saved.items():
             restore(bridge, lid, snap)
