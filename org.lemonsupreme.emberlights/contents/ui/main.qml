@@ -18,6 +18,7 @@ PlasmoidItem {
     property double holdUntil: 0      // polls arriving before this are stale
     property int seq: 0
     property bool dancing: false      // Caramelldansen mode is running
+    readonly property string putScript: Qt.resolvedUrl("../code/hue-put.sh").toString().replace("file://", "")
     readonly property string danceScript: Qt.resolvedUrl("../code/caramelldansen.py").toString().replace("file://", "")
 
     preferredRepresentation: fullRepresentation
@@ -114,11 +115,19 @@ PlasmoidItem {
         settle.restart()
     }
 
+    // Single-light changes go straight to the bridge: about 0.1 s instead of
+    // the 0.3 s the openhue CLI needs, which matters while dragging a slider.
+    function put(lid, body) {
+        holdUntil = Date.now() + 2500
+        runner.connectSource("sh " + q(putScript) + " " + q(lid) + " " + q(JSON.stringify(body)) + " #" + (++seq))
+        settle.restart()
+    }
+
     function setLight(index, on) {
         var l = lightModel.get(index)
         lightModel.setProperty(index, "isOn", on)
         recount()
-        send("set light " + q(l.lid) + (on ? " --on" : " --off"))
+        put(l.lid, { on: { on: on } })
     }
 
     function setBrightness(index, value) {
@@ -127,7 +136,7 @@ PlasmoidItem {
         lightModel.setProperty(index, "bri", v)
         lightModel.setProperty(index, "isOn", true)
         recount()
-        send("set light " + q(l.lid) + " --on --brightness " + v)
+        put(l.lid, { on: { on: true }, dimming: { brightness: v }, dynamics: { duration: 100 } })
     }
 
     function setAll(on) {
@@ -293,7 +302,7 @@ PlasmoidItem {
         }
         Timer {
             id: throttle
-            interval: 300
+            interval: 120
             onTriggered: if (drag.pressed) dm.moved(dm.dragValue)
         }
         MouseArea {
@@ -301,7 +310,7 @@ PlasmoidItem {
             anchors.fill: parent
             preventStealing: true
             cursorShape: Qt.PointingHandCursor
-            onPressed: (m) => { dm.dragValue = dm.fromX(m.x); throttle.restart() }
+            onPressed: (m) => { dm.dragValue = dm.fromX(m.x); dm.moved(dm.dragValue); throttle.restart() }
             onPositionChanged: (m) => { dm.dragValue = dm.fromX(m.x); if (!throttle.running) throttle.start() }
             onReleased: (m) => { throttle.stop(); dm.moved(dm.fromX(m.x)) }
             onWheel: (w) => dm.moved(Math.max(1, Math.min(100, dm.value + (w.angleDelta.y > 0 ? 10 : -10))))
