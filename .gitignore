@@ -6,5 +6,6 @@
 !/org.lemonsupreme.emberclock/
 !/org.lemonsupreme.emberwords/
 !/org.lemonsupreme.emberlights/
+!/extras/
 *.bak*
 __pycache__/

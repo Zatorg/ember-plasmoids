@@ -63,7 +63,17 @@ last widget went away.
 
 ### Keyboard shortcuts
 
-Bind these commands to keys in System Settings → Shortcuts:
+`extras/install-shortcuts.sh [<room>]` sets up three global shortcuts:
+
+| Key | Action |
+|---|---|
+| `Meta+F10` | room on/off |
+| `Meta+F11` | dimmer (−10 %) |
+| `Meta+F12` | brighter (+10 %) |
+
+Plasma binds `Meta+F10` to KWin's "Present Windows (All desktops)" by
+default; move that one first or edit the keys in the script. The shortcuts
+run these commands, which you can also bind yourself:
 
 ```sh
 huebridge.py toggle [<room>]       # room on/off
