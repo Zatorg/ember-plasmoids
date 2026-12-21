@@ -24,27 +24,62 @@ file, reload with `plasmashell --replace`.
 
 ## Ember Lights
 
-Talks to the Hue Bridge directly over its local API, using only Python 3
-(`contents/code/huebridge.py`). Pair once: press the button on the bridge,
-then run
+Controls the Philips Hue lights of one room, on the desktop or as an icon in
+a panel (click opens the controls, middle-click switches the room).
+
+- Room switch and room brightness, one switch and brightness slider per light
+  (drag or mouse wheel), the room's scenes as buttons
+- Click the colour dot in front of a light for a warm-to-cool slider and
+  colour swatches
+- Changes made elsewhere (app, wall switch) show up within a fraction of a
+  second; lights without connection are greyed out
+- Room name, heading and language (English by default, German optional) are
+  set in the widget's configuration dialog; an empty room name shows all
+  lights
+
+### Setup
+
+Only Python 3 is needed. Pair once: press the button on the bridge, then run
 
 ```sh
 python3 ~/.local/share/plasma/plasmoids/org.lemonsupreme.emberlights/contents/code/huebridge.py pair <bridge-ip>
 ```
 
-This writes the bridge address and key to `~/.config/ember-lights/bridge.json`.
+This writes the bridge address, key, bridge id and certificate fingerprint to
+`~/.config/ember-lights/bridge.json`.
 
-- Master switch for the room, one switch and brightness slider per light
-  (drag or mouse wheel), the room's scenes as buttons
-- Caramelldansen mode: flashes the colour lights through party colours on the
-  beat (`contents/code/caramelldansen.py`); the previous light state comes
-  back on stop or after five minutes. If you put the song at
-  `~/.local/share/ember-lights/caramelldansen.<ext>`, it is played with mpv
-  and the lights follow the song position (the audio file is not part of this
-  repository; tempo and beat offset are constants at the top of the script)
-- Room name, heading, refresh interval and language (English by default,
-  German optional) are set in the widget's configuration dialog; an empty
-  room name shows all lights
+### How it works
+
+`contents/code/huebridge.py` talks to the bridge's local API. The widget
+starts it as a small background helper that keeps one connection open,
+follows the bridge's event stream and serves the widget on 127.0.0.1 (random
+port, token-protected). The helper exits by itself about 90 seconds after the
+last widget went away.
+
+- If the bridge gets a new address from the router, the helper finds it again
+  via mDNS (`avahi-browse`) and updates the config.
+- The bridge's certificate is remembered on first contact and checked on
+  every connection. If it ever changes legitimately, run `huebridge.py trust`.
+
+### Keyboard shortcuts
+
+Bind these commands to keys in System Settings → Shortcuts:
+
+```sh
+huebridge.py toggle [<room>]       # room on/off
+huebridge.py dim +10 [<room>]      # brighter
+huebridge.py dim -10 [<room>]      # dimmer
+```
+
+### Caramelldansen mode
+
+Flashes the colour lights through party colours on the beat
+(`contents/code/caramelldansen.py`); the previous light state comes back on
+stop. If you put the song at `~/.local/share/ember-lights/caramelldansen.<ext>`,
+it is played with mpv and the lights follow the song position (the audio file
+is not part of this repository; tempo and beat offset are constants at the
+top of the script). Without the file the lights run silently for five
+minutes.
 
 ## Ember Words
 
