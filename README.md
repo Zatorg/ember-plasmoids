@@ -142,6 +142,7 @@ settings in `~/.config/ember-playtime/config.json`.
 ```sh
 playtime.py status                   # the numbers the widget shows, as JSON
 playtime.py detect                   # games found right now
+playtime.py add "Name" 90 2026-12-27 # book 90 minutes by hand for a day
 playtime.py config limit_minutes=600 # change a setting from the terminal
 playtime.py uninstall                # stop and remove the service
 ```

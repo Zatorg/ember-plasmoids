@@ -4,6 +4,7 @@
   playtime.py run                 tracker loop (started by the systemd user unit)
   playtime.py status              JSON for the widget
   playtime.py config key=value …  change settings, prints the new status
+  playtime.py add NAME MINUTES [YYYY-MM-DD]  book time by hand (negative to correct)
   playtime.py install|uninstall   systemd user unit ember-playtime.service
 
 The limit applies to a sliding window: the current day plus the six days
@@ -85,11 +86,13 @@ def gaming_day(moment, cfg):
     return (moment - dt.timedelta(hours=cfg["day_start"])).date()
 
 
-def add_time(game, seconds, cfg):
+def add_time(game, seconds, cfg, hour=None):
     now = dt.datetime.now()
     data = load_data()
-    bucket = data["hours"].setdefault(now.strftime("%Y-%m-%dT%H"), {})
+    bucket = data["hours"].setdefault(hour or now.strftime("%Y-%m-%dT%H"), {})
     bucket[game] = round(bucket.get(game, 0) + seconds, 1)
+    if bucket[game] <= 0:
+        del bucket[game]
     oldest = (now - dt.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H")
     for key in [k for k in data["hours"] if k < oldest]:
         del data["hours"][key]
@@ -406,6 +409,15 @@ def main():
         print(json.dumps(summary(load_config())))
     elif command == "config":
         set_config(sys.argv[2:])
+        print(json.dumps(summary(load_config())))
+    elif command == "add":
+        try:
+            name, minutes = sys.argv[2], float(sys.argv[3])
+            day = dt.date.fromisoformat(sys.argv[4]) if len(sys.argv) > 4 else None
+        except (IndexError, ValueError):
+            sys.exit("usage: playtime.py add NAME MINUTES [YYYY-MM-DD]")
+        # A given day is booked at noon, safely inside that day.
+        add_time(name, minutes * 60, load_config(), day and f"{day.isoformat()}T12")
         print(json.dumps(summary(load_config())))
     elif command == "detect":
         print(json.dumps(detect(load_config())))
