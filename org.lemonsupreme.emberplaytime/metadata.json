@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.lemonsupreme.emberplaytime",
+    "Name": "Ember Playtime",
+    "Description": "Tracks time spent in games against a rolling seven-day limit, styled like Ember Clock",
+    "Icon": "input-gaming",
+    "Category": "Utilities",
+    "Authors": [{ "Name": "Maximilian K." }],
+    "License": "MIT",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

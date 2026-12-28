@@ -1,6 +1,6 @@
 # Ember Plasmoids
 
-Three small desktop widgets for KDE Plasma 6 sharing one look: the
+Four small desktop widgets for KDE Plasma 6 sharing one look: the
 [Cinzel](https://fonts.google.com/specimen/Cinzel) typeface in ember red
 (`#D15C40`) on a dark wallpaper.
 
@@ -9,6 +9,7 @@ Three small desktop widgets for KDE Plasma 6 sharing one look: the
 | Ember Clock | `org.lemonsupreme.emberclock` | Time and German date |
 | Ember Words | `org.lemonsupreme.emberwords` | Fades through the lines of a text file |
 | Ember Lights | `org.lemonsupreme.emberlights` | Controls the Philips Hue lights of one room |
+| Ember Playtime | `org.lemonsupreme.emberplaytime` | Counts time spent in games against a rolling seven-day limit and warns before it is reached |
 
 ## Install
 
@@ -90,6 +91,60 @@ it is played with mpv and the lights follow the song position (the audio file
 is not part of this repository; tempo and beat offset are constants at the
 top of the script). Without the file the lights run silently for five
 minutes.
+
+## Ember Playtime
+
+Shows how much you played in the last seven days, against a limit you set,
+and warns with desktop notifications before the limit is reached. Works on
+the desktop or as an icon in a panel.
+
+- The limit applies to a sliding window: today plus the six days before.
+  There is no weekly reset, so two weekly budgets cannot be spent back to
+  back around a week boundary (a full Sunday followed by a full Monday).
+  Time only comes back when a day drops out of the window.
+- One bar per day; the thin line is the daily average that exactly uses up
+  the limit
+- Notifications at a share of the limit (80 % by default), ten minutes before
+  it, when it is reached, and then as a reminder every 30 minutes while a
+  game keeps running
+- Days begin at 04:00 by default, so a late night counts for the evening
+  before. Time with the screen locked or the computer suspended is not
+  counted.
+- Limit, warning threshold, reminder interval, start of day and language are
+  set in the widget's configuration dialog and shared by all Ember Playtime
+  widgets
+
+### Setup
+
+Only Python 3 is needed (plus `gdbus` and `notify-send`, which a Plasma
+desktop has). Start the tracker once; it runs as a systemd user service from
+then on:
+
+```sh
+python3 ~/.local/share/plasma/plasmoids/org.lemonsupreme.emberplaytime/contents/code/playtime.py install
+```
+
+### What counts as a game
+
+`contents/code/playtime.py run` looks at the running programs every 30
+seconds:
+
+- anything launched through Steam (titles come from the app manifests)
+- games started by Lutris
+- programs registered with Feral GameMode (`gamemoderun`)
+- further programs you list under "Further games" as
+  `Name=text from the command line`, separated by semicolons
+
+Names or Steam app ids under "Do not count" are skipped. The recorded time
+is kept per hour and game in `~/.local/share/ember-playtime/data.json`, the
+settings in `~/.config/ember-playtime/config.json`.
+
+```sh
+playtime.py status                   # the numbers the widget shows, as JSON
+playtime.py detect                   # games found right now
+playtime.py config limit_minutes=600 # change a setting from the terminal
+playtime.py uninstall                # stop and remove the service
+```
 
 ## Ember Words
 

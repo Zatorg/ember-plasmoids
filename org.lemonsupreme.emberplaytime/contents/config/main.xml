@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="title" type="String">
+      <label>Heading shown in the widget (empty = "Playtime" / "Spielzeit")</label>
+      <default></default>
+    </entry>
+    <entry name="showGames" type="Bool">
+      <label>List the most played games of the last seven days</label>
+      <default>true</default>
+    </entry>
+    <!-- The entries below mirror the tracker's settings file
+         (~/.config/ember-playtime/config.json), shared by all widgets. -->
+    <entry name="language" type="String">
+      <label>Language of the texts and warnings: en or de</label>
+      <default>en</default>
+    </entry>
+    <entry name="limitMinutes" type="Int">
+      <label>Allowed playtime within seven days, in minutes</label>
+      <default>840</default>
+    </entry>
+    <entry name="warnPercent" type="Int">
+      <label>Warn at this share of the limit</label>
+      <default>80</default>
+    </entry>
+    <entry name="nagMinutes" type="Int">
+      <label>Minutes between reminders once over the limit (0 = only once)</label>
+      <default>30</default>
+    </entry>
+    <entry name="dayStart" type="Int">
+      <label>Hour at which a new day begins</label>
+      <default>4</default>
+    </entry>
+    <entry name="extra" type="String">
+      <label>Further games as "Name=text in command line", separated by semicolons</label>
+      <default></default>
+    </entry>
+    <entry name="ignore" type="String">
+      <label>Game names or Steam app ids that do not count, separated by commas</label>
+      <default></default>
+    </entry>
+  </group>
+</kcfg>
