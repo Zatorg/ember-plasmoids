@@ -28,7 +28,15 @@
     </entry>
     <entry name="nagMinutes" type="Int">
       <label>Minutes between reminders once over the limit (0 = only once)</label>
+      <default>5</default>
+    </entry>
+    <entry name="remindMinutes" type="Int">
+      <label>While playing, say what is left every so many minutes (0 = never)</label>
       <default>30</default>
+    </entry>
+    <entry name="sound" type="Bool">
+      <label>Play an alert sound with urgent warnings</label>
+      <default>true</default>
     </entry>
     <entry name="dayStart" type="Int">
       <label>Hour at which a new day begins</label>

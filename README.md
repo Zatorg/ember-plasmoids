@@ -104,20 +104,24 @@ the desktop or as an icon in a panel.
   Time only comes back when a day drops out of the window.
 - One bar per day; the thin line is the daily average that exactly uses up
   the limit
-- Notifications at a share of the limit (80 % by default), ten minutes before
-  it, when it is reached, and then as a reminder every 30 minutes while a
-  game keeps running
+- Reminders while a game runs: what is left when the game starts, again
+  every 30 minutes, three times as often past the warning threshold (80 % by
+  default), ten minutes before the limit, and every 5 minutes once over it.
+  From the game start and the threshold on they are critical notifications
+  (they stay until dismissed, also over a fullscreen game) with an alert
+  sound.
+- In a panel the icon shows the time that is left next to it
 - Days begin at 04:00 by default, so a late night counts for the evening
   before. Time with the screen locked or the computer suspended is not
   counted.
-- Limit, warning threshold, reminder interval, start of day and language are
+- Limit, warning threshold, reminder intervals, sound, start of day and language are
   set in the widget's configuration dialog and shared by all Ember Playtime
   widgets
 
 ### Setup
 
-Only Python 3 is needed (plus `gdbus` and `notify-send`, which a Plasma
-desktop has). Start the tracker once; it runs as a systemd user service from
+Only Python 3 is needed (plus `gdbus`, `notify-send` and `pw-play`, which a
+Plasma desktop has). Start the tracker once; it runs as a systemd user service from
 then on:
 
 ```sh

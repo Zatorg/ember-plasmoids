@@ -11,6 +11,8 @@ KCM.SimpleKCM {
     property alias cfg_warnPercent: warnSpin.value
     property alias cfg_nagMinutes: nagSpin.value
     property alias cfg_dayStart: daySpin.value
+    property alias cfg_remindMinutes: remindSpin.value
+    property alias cfg_sound: soundCheck.checked
     property alias cfg_extra: extraField.text
     property alias cfg_ignore: ignoreField.text
     property int cfg_limitMinutes: 840
@@ -79,6 +81,23 @@ KCM.SimpleKCM {
             textFromValue: (v) => v === 0 ? page.tr("only once", "nur einmal")
                                           : page.tr("every " + v + " min", "alle " + v + " min")
             valueFromText: (t) => parseInt(t.replace(/\D/g, "")) || 0
+        }
+        QQC2.SpinBox {
+            id: remindSpin
+            Kirigami.FormData.label: page.tr("Remind while playing:", "Erinnern beim Spielen:")
+            from: 0; to: 240; stepSize: 5
+            textFromValue: (v) => v === 0 ? page.tr("never", "nie")
+                                          : page.tr("every " + v + " min", "alle " + v + " min")
+            valueFromText: (t) => parseInt(t.replace(/\D/g, "")) || 0
+        }
+        Hint {
+            text: page.tr("Says what is left when a game starts and then at this interval, three times as often once the warning threshold is passed.",
+                          "Sagt beim Spielstart, wie viel übrig ist, und danach in diesem Abstand; ab der Warnschwelle dreimal so oft.")
+        }
+        QQC2.CheckBox {
+            id: soundCheck
+            Kirigami.FormData.label: page.tr("Sound:", "Ton:")
+            text: page.tr("Alert sound with urgent warnings", "Warnton bei dringenden Warnungen")
         }
         QQC2.SpinBox {
             id: daySpin

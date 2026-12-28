@@ -56,6 +56,8 @@ PlasmoidItem {
         limit_minutes: Plasmoid.configuration.limitMinutes,
         warn_percent: Plasmoid.configuration.warnPercent,
         nag_minutes: Plasmoid.configuration.nagMinutes,
+        remind_minutes: Plasmoid.configuration.remindMinutes,
+        sound: Plasmoid.configuration.sound,
         day_start: Plasmoid.configuration.dayStart,
         extra: Plasmoid.configuration.extra,
         ignore: Plasmoid.configuration.ignore,
@@ -63,6 +65,7 @@ PlasmoidItem {
     })
     readonly property var keys: ({
         limit_minutes: "limitMinutes", warn_percent: "warnPercent", nag_minutes: "nagMinutes",
+        remind_minutes: "remindMinutes", sound: "sound",
         day_start: "dayStart", extra: "extra", ignore: "ignore", language: "language"
     })
     onSharedChanged: if (!adopting && st) push()
@@ -120,16 +123,34 @@ PlasmoidItem {
 
     // ---- panel icon -------------------------------------------------------
 
+    // Icon plus the time that is left; in a vertical panel only the icon.
     compactRepresentation: MouseArea {
+        id: compact
+        readonly property bool wide: Plasmoid.formFactor === PlasmaCore.Types.Horizontal && root.st !== null
+        Layout.minimumWidth: wide ? height + leftText.implicitWidth + 8 : height
+        Layout.preferredWidth: Layout.minimumWidth
         hoverEnabled: true
         onClicked: root.expanded = !root.expanded
         Kirigami.Icon {
-            anchors.fill: parent
+            id: glyph
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            width: height
             source: Plasmoid.icon
-            active: parent.containsMouse
+            active: compact.containsMouse
+        }
+        Text {
+            id: leftText
+            visible: compact.wide
+            anchors { left: glyph.right; leftMargin: 4; verticalCenter: parent.verticalCenter }
+            text: !root.st ? "" : root.st.remaining >= 0 ? root.fmt(root.st.remaining)
+                                                        : "-" + root.fmt(-root.st.remaining)
+            color: root.level > 0 ? root.tone : Kirigami.Theme.textColor
+            font.family: Kirigami.Theme.defaultFont.family
+            font.pixelSize: Math.max(11, Math.round(compact.height * 0.38))
+            font.weight: root.level > 0 ? Font.Bold : Font.Normal
         }
         Rectangle {
-            visible: root.level > 0
+            visible: root.level > 0 && !compact.wide
             anchors { right: parent.right; top: parent.top }
             width: Math.max(6, parent.height * 0.3); height: width; radius: width / 2
             color: root.tone

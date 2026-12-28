@@ -34,7 +34,9 @@ KEEP_DAYS = 120
 DEFAULTS = {
     "limit_minutes": 840,   # allowed playtime within the window
     "warn_percent": 80,     # first warning at this share of the limit
-    "nag_minutes": 30,      # reminder interval once over the limit (0 = once)
+    "nag_minutes": 5,       # reminder interval once over the limit (0 = once)
+    "remind_minutes": 30,   # while playing, say what is left this often (0 = never)
+    "sound": True,          # play an alert sound with urgent warnings
     "day_start": 4,         # hour at which a new day begins
     "extra": "",            # further games: "Name=text in command line; …"
     "ignore": "",           # game names or Steam app ids that do not count
@@ -60,13 +62,19 @@ def save_json(path, obj):
     os.replace(tmp, path)
 
 
+def convert(default, value):
+    if isinstance(default, bool):
+        return value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
+    return type(default)(value)
+
+
 def load_config():
     cfg = dict(DEFAULTS)
     stored = load_json(CONFIG, {})
     for key, default in DEFAULTS.items():
         if key in stored:
             try:
-                cfg[key] = type(default)(stored[key])
+                cfg[key] = convert(default, stored[key])
             except (TypeError, ValueError):
                 pass
     cfg["limit_minutes"] = max(1, cfg["limit_minutes"])
@@ -300,35 +308,60 @@ def fmt(seconds):
 
 # ---- tracker ---------------------------------------------------------------
 
-def notify(title, body, critical=False):
+SOUNDS = ("/usr/share/sounds/ocean/stereo/dialog-error-critical.oga",
+          "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga")
+
+
+def notify(title, body, critical=False, sound=False):
     try:
         subprocess.run(["notify-send", "-a", "Ember Playtime", "-i", "input-gaming",
                         "-u", "critical" if critical else "normal", title, body], timeout=10)
+        clip = next((f for f in SOUNDS if os.path.exists(f)), None)
+        if sound and clip:
+            subprocess.Popen(["pw-play", clip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         pass
 
 
-def warn(cfg, flags, state):
-    """Send at most one notification per tick; flags remember what was said this session."""
+def warn(cfg, game, started, flags, state):
+    """Send at most one notification per tick.
+
+    Urgent ones (critical: they stay on screen until dismissed, also over a
+    fullscreen game) come when a game starts, from the warning threshold on
+    and above the limit; below the threshold there is a plain reminder of
+    what is left. flags remember what was said this session.
+    """
     st = summary(cfg)
     de = cfg["language"] == "de"
-    span = (f"{fmt(st['used'])} von {fmt(st['limit'])} in den letzten 7 Tagen" if de
-            else f"{fmt(st['used'])} of {fmt(st['limit'])} in the last 7 days")
     now = time.time()
+    left, over = fmt(st["remaining"]), fmt(-st["remaining"])
+    span = (f"{fmt(st['used'])} von {fmt(st['limit'])} in den letzten 7 Tagen verbraucht." if de
+            else f"{fmt(st['used'])} of {fmt(st['limit'])} used in the last 7 days.")
+
+    def due(minutes):
+        return minutes and now - state.get("last", 0) >= minutes * 60
+
+    def send(title, body, urgent):
+        state["last"] = now
+        notify(title, body, critical=urgent, sound=urgent and cfg["sound"])
+
     if st["level"] == 2:
-        nag = cfg["nag_minutes"] * 60
-        if "over" not in flags or (nag and now - state.get("nagged", 0) >= nag):
-            flags.add("over")
-            state["nagged"] = now
-            notify("Spielzeit-Limit erreicht" if de else "Playtime limit reached",
-                   span + (". Zeit aufzuhören." if de else ". Time to stop."), critical=True)
+        if started or "over" not in flags or due(cfg["nag_minutes"]):
+            flags.update(("over", "soon", "warn"))
+            send(f"{game}: Limit erreicht, aufhören!" if de else f"{game}: limit reached, stop!",
+                 span + (f" Du bist {over} drüber." if de else f" You are {over} over."), True)
+    elif started:
+        if st["level"] == 1:
+            flags.add("warn")
+        send(f"{game}: noch {left} Spielzeit" if de else f"{game}: {left} of playtime left", span, True)
     elif st["remaining"] <= 600 and st["limit"] - st["warn_at"] > 600 and "soon" not in flags:
         flags.update(("soon", "warn"))
-        notify("Noch 10 Minuten Spielzeit" if de else "10 minutes of playtime left", span + ".")
+        send("Noch 10 Minuten Spielzeit!" if de else "10 minutes of playtime left!", span, True)
     elif st["level"] == 1 and "warn" not in flags:
         flags.add("warn")
-        notify("Spielzeit-Limit rückt näher" if de else "Getting close to the playtime limit",
-               span + (f", noch {fmt(st['remaining'])}." if de else f", {fmt(st['remaining'])} left."))
+        send(f"Limit rückt näher: noch {left}" if de else f"Close to the limit: {left} left", span, True)
+    elif due(cfg["remind_minutes"] if st["level"] == 0 else max(5, cfg["remind_minutes"] // 3)):
+        send(f"Noch {left} Spielzeit" if de else f"{left} of playtime left", span, st["level"] == 1)
 
 
 def run():
@@ -346,12 +379,13 @@ def run():
             playing = games[0] if games and not screen_locked() else None
             now = time.time()
             if playing:
-                if since is None or now - last_play > SESSION_GAP:
+                started = since is None or now - last_play > SESSION_GAP
+                if started:
                     since = now - elapsed
                     flags, state = set(), {}
                 last_play = now
                 add_time(playing, elapsed, cfg)
-                warn(cfg, flags, state)
+                warn(cfg, playing, started, flags, state)
             save_json(RUNTIME, {"ts": now, "playing": playing, "since": since if playing else None})
         except Exception as error:  # keep counting whatever happens in one sample
             print(f"sample failed: {error!r}", file=sys.stderr, flush=True)
@@ -367,7 +401,7 @@ def set_config(pairs):
         if not sep or key not in DEFAULTS:
             sys.exit(f"unknown setting: {pair} (known: {', '.join(DEFAULTS)})")
         try:
-            stored[key] = type(DEFAULTS[key])(value)
+            stored[key] = convert(DEFAULTS[key], value)
         except ValueError:
             sys.exit(f"bad value for {key}: {value}")
     save_json(CONFIG, stored)
